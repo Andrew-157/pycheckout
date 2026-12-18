@@ -2,12 +2,12 @@ import shlex
 import subprocess
 import sys
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, cast
 
 from prompt_toolkit.formatted_text import HTML
 from prompt_toolkit.shortcuts import choice
 from prompt_toolkit.styles import Style
-from pygit2 import Commit, Repository, discover_repository
+from pygit2 import Branch, Commit, Repository, discover_repository
 from pygit2.enums import BranchType
 from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn
@@ -106,15 +106,21 @@ class PyCheckout:
         if not branch_name and self.use_tui is False:
             raise PyCheckoutError('Branch name must be provided for checkout if TUI mode is disabled')
         branch_name = branch_name if branch_name else self._get_branch_name_from_tui()
-        local_branch_obj = self._repository.lookup_branch(
-            branch_name,
-            BranchType.LOCAL,
+        local_branch_obj = cast(
+            "Branch | None",
+            self._repository.lookup_branch(
+                branch_name,
+                BranchType.LOCAL,
+            )
         )
         if not local_branch_obj:
             self.fetch()
-            remote_branch_obj = self._repository.lookup_branch(
-                f"origin/{branch_name}",
-                BranchType.REMOTE,
+            remote_branch_obj = cast(
+                "Branch | None",
+                self._repository.lookup_branch(
+                    f"origin/{branch_name}",
+                    BranchType.REMOTE,
+                )
             )
             if not remote_branch_obj:
                 raise PyCheckoutError(f'Branch "{branch_name}" not found locally or remotely for the repository "{self.repository}"')
@@ -131,9 +137,12 @@ class PyCheckout:
         branch_name = branch_name if branch_name else self._get_branch_name_from_tui()
         if branch_name == self.checked_out_branch:
             raise PyCheckoutError('Cannot delete branch from which the repository is currently checked out')
-        branch_obj = self._repository.lookup_branch(
-            branch_name,
-            BranchType.LOCAL,
+        branch_obj = cast(
+            "Branch | None",
+            self._repository.lookup_branch(
+                branch_name,
+                BranchType.LOCAL,
+            )
         )
         if not branch_obj:
             raise PyCheckoutError(f'Branch "{branch_name}" was not found locally for the repository "{self.repository}"')
