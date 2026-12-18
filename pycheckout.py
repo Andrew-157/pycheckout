@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 from typing import Annotated, cast
 
+import pyperclip
 from prompt_toolkit.formatted_text import HTML
 from prompt_toolkit.shortcuts import choice
 from prompt_toolkit.styles import Style
@@ -80,6 +81,12 @@ class PyCheckout:
         except KeyboardInterrupt:
             sys.exit(0)
 
+    def _copy_to_clipboard(
+        self,
+        to_copy: str,
+    ) -> None:
+        pyperclip.copy(to_copy)
+
     def fetch(self):
         # Apparently it is too painful to handle authentication with pygit2, so we will just call `git fetch`
         with Progress(
@@ -100,7 +107,11 @@ class PyCheckout:
         if proc.returncode != 0:
             raise PyCheckoutError(f'Failed to fetch: "{proc.stderr.decode()}"')
 
-    def checkout(self, branch_name: str | None = None):
+    def checkout(
+        self,
+        branch_name: str | None = None,
+        copy_to_clipboard: bool = False,
+    ) -> None:
         if not self._repository:
             raise PyCheckoutError('Cannot checkout to a branch without iniatialized repository')
         if not branch_name and self.use_tui is False:
@@ -127,9 +138,15 @@ class PyCheckout:
             target_commit = remote_branch_obj.peel(Commit)
             local_branch_obj = self._repository.branches.local.create(branch_name, target_commit)
             local_branch_obj.upstream = remote_branch_obj
+        if copy_to_clipboard:
+            self._copy_to_clipboard(to_copy=branch_name)
         self._repository.checkout(local_branch_obj)
 
-    def delete_branch(self, branch_name: str | None = None):
+    def delete_branch(
+        self,
+        branch_name: str | None = None,
+        copy_to_clipboard: bool = False,
+    ) -> None:
         if not self._repository:
             raise PyCheckoutError('Cannot delete branch without initialized repository')
         if not branch_name and self.use_tui is False:
@@ -146,6 +163,8 @@ class PyCheckout:
         )
         if not branch_obj:
             raise PyCheckoutError(f'Branch "{branch_name}" was not found locally for the repository "{self.repository}"')
+        elif copy_to_clipboard:
+            self._copy_to_clipboard(to_copy=branch_name)
         branch_obj.delete()
 
 def cli():
@@ -165,6 +184,14 @@ def cli():
                 help = "If provided - selected branch will be deleted",
             )
         ] = False,
+        copy_to_clipboard: Annotated[
+            bool,
+            typer.Option(
+                "--copy-to-clipboard",
+                "-c",
+                help = "If provided - selected branch will be copied to clipboard",
+            )
+        ] = False,
     ):
         try:
             pychkt = PyCheckout(
@@ -174,10 +201,12 @@ def cli():
             if delete:
                 pychkt.delete_branch(
                     branch_name=branch_name,
+                    copy_to_clipboard=copy_to_clipboard,
                 )
             else:
                 pychkt.checkout(
                     branch_name=branch_name,
+                    copy_to_clipboard=copy_to_clipboard,
                 )
         except PyCheckoutError as exc:
             console = Console()
